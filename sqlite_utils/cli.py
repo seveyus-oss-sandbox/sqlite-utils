@@ -449,6 +449,29 @@ def vacuum(path):
     db.vacuum()
 
 
+@cli.command(name="integrity-check")
+@click.argument(
+    "path",
+    type=click.Path(exists=True, file_okay=True, dir_okay=False, allow_dash=False),
+    required=True,
+)
+def integrity_check(path):
+    """Run PRAGMA integrity_check against the database
+
+    Example:
+
+    \b
+        sqlite-utils integrity-check chickens.db
+    """
+    db = sqlite_utils.Database(path)
+    _register_db_for_cleanup(db)
+    rows = db.execute("PRAGMA integrity_check").fetchall()
+    for (message,) in rows:
+        click.echo(message)
+    if rows != [("ok",)]:
+        raise click.ClickException("Integrity check failed")
+
+
 @cli.command()
 @click.argument(
     "path",

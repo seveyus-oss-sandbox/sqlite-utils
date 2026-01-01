@@ -8,6 +8,9 @@ from dateutil import parser
 IGNORE: object = object()
 SET_NULL: object = object()
 
+# Drop empty items when splitting a string into a JSON array.
+_SKIP_EMPTY_ITEMS = False
+
 
 def parsedate(
     value: str,
@@ -73,4 +76,17 @@ def jsonsplit(
     """
     Convert a string like a,b,c into a JSON array ["a", "b", "c"]
     """
+    if _SKIP_EMPTY_ITEMS:
+        return json.dumps(
+            [type(s.strip()) for s in value.split(delimiter) if s.strip()]
+        )
     return json.dumps([type(s.strip()) for s in value.split(delimiter)])
+
+
+def jsonjoin(value: str, delimiter: str = ",") -> str:
+    """
+    Convert a JSON array like ["a", "b", "c"] into a string like a,b,c
+    """
+    if not value:
+        return value
+    return delimiter.join(str(item) for item in json.loads(value))
