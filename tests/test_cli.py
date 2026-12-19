@@ -3011,3 +3011,9 @@ def test_extract_view_clean_error(db_path):
     assert result.exit_code == 1
     assert result.exception is None or isinstance(result.exception, SystemExit)
     assert result.output.startswith("Error:")
+
+
+def test_integrity_check(small_db_path):
+    result = CliRunner().invoke(cli.cli, ["integrity-check", small_db_path])
+    assert result.exit_code == 0, result.output
+    assert result.output.strip() == "ok"

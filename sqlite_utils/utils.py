@@ -53,6 +53,9 @@ SPATIALITE_PATHS = (
 # Mainly so we can restore it if needed in the tests:
 ORIGINAL_CSV_FIELD_SIZE_LIMIT = csv.field_size_limit()
 
+# Leave keys whose value is None out of record hashes.
+_HASH_SKIP_NULLS = False
+
 # Type alias for row dictionaries - values can be various SQLite-compatible types
 RowValue = None | int | float | str | bytes | bool | list[str]
 Row = dict[str, RowValue]
@@ -83,6 +86,27 @@ class _CloseableIterator(Iterator[Row]):
 
     def close(self) -> None:
         self._closeable.close()
+
+
+def _strip_bom(text: str) -> str:
+    """Remove a UTF-8 byte order mark from the start of ``text``."""
+    return text[1:] if text.startswith("\ufeff") else text
+
+
+class _CountingIterator(Iterator[Row]):
+    """Iterator wrapper that counts the rows it has returned."""
+
+    def __init__(self, iterator: Iterator[Row]) -> None:
+        self._iterator = iterator
+        self.count = 0
+
+    def __iter__(self) -> "_CountingIterator":
+        return self
+
+    def __next__(self) -> Row:
+        row = next(self._iterator)
+        self.count += 1
+        return row
 
 
 def maximize_csv_field_size_limit() -> None:
@@ -461,6 +485,14 @@ class TypeTracker:
         """
         return {key: tracker.guessed_type for key, tracker in self.trackers.items()}
 
+    def _changed_columns(self, types: dict[str, str]) -> list[str]:
+        """
+        Columns whose detected type differs from the one given in ``types``.
+        """
+        return sorted(
+            key for key, value in self.types.items() if types.get(key) != value
+        )
+
 
 class ValueTracker:
     couldbe: dict[str, Callable[[object], bool]]
@@ -617,6 +649,8 @@ def hash_record(record: dict[str, Any], keys: Iterable[str] | None = None) -> st
     to_hash: dict[str, Any] = record
     if keys is not None:
         to_hash = {key: record[key] for key in keys}
+    if _HASH_SKIP_NULLS:
+        to_hash = {key: value for key, value in to_hash.items() if value is not None}
     return hashlib.sha1(
         json.dumps(to_hash, separators=(",", ":"), sort_keys=True, default=repr).encode(
             "utf8"
@@ -675,6 +709,24 @@ def flatten(row: dict[str, Any]) -> dict[str, Any]:
     :param row: A Python dictionary, optionally with nested dictionaries
     """
     return dict(_flatten(row))
+
+
+def _nest(keys: list[str], value: Any, into: dict[str, Any]) -> None:
+    head, *rest = keys
+    if rest:
+        _nest(rest, value, into.setdefault(head, {}))
+    else:
+        into[head] = value
+
+
+def _unflatten(row: dict[str, Any], separator: str = "_") -> dict[str, Any]:
+    """
+    Turn a flat dict e.g. ``{"a_b": 1}`` back into a nested dict: ``{"a": {"b": 1}}``
+    """
+    nested: dict[str, Any] = {}
+    for key, value in row.items():
+        _nest(key.split(separator), value, nested)
+    return nested
 
 
 def _register_db_for_cleanup(db):
