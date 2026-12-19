@@ -741,3 +741,14 @@ def test_convert_callable_reference_with_import(fresh_db_and_path):
     # json.loads returns a dict, which sqlite stores as JSON string
     row = db.table("example").get(1)
     assert row["data"] == '{"name": "test"}'
+
+
+def test_convert_jsonjoin_recipe(fresh_db_and_path):
+    db, db_path = fresh_db_and_path
+    db.table("example").insert({"id": 1, "tags": '["a", "b"]'}, pk="id")
+    result = CliRunner().invoke(
+        cli.cli,
+        ["convert", db_path, "example", "tags", "r.jsonjoin(value, delimiter='|')"],
+    )
+    assert result.exit_code == 0, result.output
+    assert db.table("example").get(1)["tags"] == "a|b"

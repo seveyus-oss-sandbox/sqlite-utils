@@ -2380,6 +2380,12 @@ class Table(Queryable):
         "Does this table use ``rowid`` for its primary key (no other primary keys are specified)?"
         return not any(column for column in self.columns if column.is_pk)
 
+    def _primary_key_clause(self) -> str:
+        "The ``PRIMARY KEY (...)`` clause for this table's primary key columns."
+        return "PRIMARY KEY ({})".format(
+            ", ".join(quote_identifier(pk) for pk in self.pks)
+        )
+
     @property
     def checks(self) -> list[Check]:
         "List of column-level and table-level CHECK constraints on this table."

@@ -2016,6 +2016,9 @@ Various built-in recipe functions are available for common operations. These are
 
   Would produce an array like this: ``[1.2, 3.0, 4.5]``
 
+``r.jsonjoin(value, delimiter=',')``
+  Convert a JSON array like ``["a", "b", "c"]`` into a string like ``a,b,c``
+
 ``r.parsedate(value, dayfirst=False, yearfirst=False, errors=None)``
   Parse a date and convert it to ISO date format: ``yyyy-mm-dd``
 
@@ -2947,6 +2950,19 @@ You can run VACUUM to optimize your database like so:
 
 .. note::
     In Python: :ref:`db.vacuum() <python_api_vacuum>`  CLI reference: :ref:`sqlite-utils vacuum <cli_ref_vacuum>`
+
+.. _cli_integrity_check:
+
+Integrity check
+===============
+
+You can run SQLite's integrity check against your database like so:
+
+.. code-block:: bash
+
+    sqlite-utils integrity-check mydb.db
+
+This prints ``ok`` if no problems are found. Otherwise it lists them and exits with an error.
 
 .. _cli_optimize:
 

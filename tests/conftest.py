@@ -84,3 +84,14 @@ def db_path(tmpdir):
     db.executescript(CREATE_TABLES)
     db.close()
     return path
+
+
+@pytest.fixture
+def small_db_path(tmpdir):
+    path = str(tmpdir / "small.db")
+    Database(path).table("dogs").insert({"name": "Cleo"})
+    return path
+
+
+def table_rows(db, name):
+    return [dict(row) for row in db.table(name).rows]
